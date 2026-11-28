@@ -721,6 +721,18 @@ in the OS keychain (T-004), and no Tauri command returns a secret value.
   error instead of one. The album is the **first list containing the track**, in the project's order,
   because an export names a track and nothing in the request says which release is meant -- stable
   rather than arbitrary, which is the property that matters.
+- **2026-11-28 -- Send to hands over the file itself, over loopback.** The siblings, now on one
+  origin, published their hand-off (latent-mixing's `handoff.ts`); for a desktop sender it is: open
+  `<app>?import=<url-encoded http://127.0.0.1:<port>/<token>>`, and answer `GET /<token>` with the
+  audio, `X-Latent-Name` and CORS for `https://app.latentbeats.com`. `src-tauri/src/localshare.rs`
+  is that server: `std::net` on 127.0.0.1 only, started on the first send, a random 128-bit token
+  per send that dies after one complete download or 10 minutes, `Origin` and `Host` checked (the
+  siblings' local test origin `http://localhost:8790` only in debug builds). The reveal-for-drag-in
+  is gone. **Why loopback:** a desktop app cannot write a browser origin's storage, and nothing may
+  be uploaded. **Cost:** Chrome's Local Network Access asks the user once per site to let
+  app.latentbeats.com reach apps on this device; if declined, the page says to drag the file in.
+  No code was copied from the closed-source siblings: the protocol is a wire contract, and both
+  sides were written separately.
 
 ## Open questions (owner to decide)
 
@@ -7469,3 +7481,15 @@ The old `app.latentmixer.com` / `app.latentmastering.com` redirect, so v0.2.0's 
 lands; `sendto::target_url` and its test now name the new addresses directly. ARCHITECTURE 8
 and the ROADMAP line follow. The real handoff protocol is still the siblings' to publish; the
 shared origin is the first step toward it.
+
+### 2026-11-28 -- Send to delivers the track, not a folder
+
+Send to now opens Latent Mixing or Latent Mastering with the track already loading: `send_to`
+shares the file once over loopback (`localshare.rs`, new) and opens `<app>?import=<address>`; the
+page fetches it and loads it like a dropped file. `send_to` takes the track's filename-safe title
+as `name` (the stem Export suggests), so the track arrives as "<title>.<ext>" and the siblings'
+exports read "<title>_mixed.wav" / "<title>_mastered.wav". `uuid` (v4) became a direct dependency
+for the token; it was already in the graph. Verified end to end with the real listener and both
+siblings' production builds on latent-mixing's one-origin server: mastering loaded the track,
+the mixer offered separate or load, a reused token reads "already picked up", and an unreachable
+one says what to do. Not yet clicked through in the packaged app against the live sites.

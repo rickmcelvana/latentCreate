@@ -1,10 +1,9 @@
 //! "Send to" -- hand a finished track to the mixing or mastering app.
 //!
-//! v1 is a link-out, not a file handoff: the sibling app opens in the browser
-//! and the OS file manager reveals the track so the user can drag it in. The
-//! real handoff protocol is owned by `../latent-mixing` and
-//! `../latent-mastering` and does not exist yet (ARCHITECTURE 8; phase-4
-//! decision 3, 2026-09-01).
+//! The sibling app opens in the browser with the track already loading: this
+//! app serves the file once over loopback (`localshare.rs`) and the page fetches
+//! it. Until 2026-11-28 this was a link-out that revealed the file for the user
+//! to drag in (ARCHITECTURE 8).
 
 use std::path::{Path, PathBuf};
 
@@ -13,6 +12,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::localshare::{percent_encode, LocalShare};
 use crate::ConfigDir;
 
 /// Which sibling app a track is being sent to.
@@ -43,29 +43,57 @@ pub fn target_url(target: SendTarget) -> &'static str {
     }
 }
 
-/// Open the sibling app and reveal the track's audio file for drag-in.
+/// The page to open: the sibling app, told where to fetch the track.
+pub fn import_url(target: SendTarget, file_url: &str) -> String {
+    format!("{}?import={}", target_url(target), percent_encode(file_url))
+}
+
+/// The name the track arrives with in the sibling app: `stem` (the frontend's
+/// filename-safe title, the same one Export suggests) plus the file's own
+/// extension. Path separators are dropped, so it can only ever be a file name.
+fn arrival_name(stem: &str, path: &Path) -> String {
+    let clean: String = stem
+        .chars()
+        .filter(|c| !c.is_control() && *c != '/' && *c != '\\')
+        .collect();
+    let clean = clean.trim();
+    let stem = if clean.is_empty() {
+        "latentCreate track"
+    } else {
+        clean
+    };
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) => format!("{stem}.{ext}"),
+        None => stem.to_string(),
+    }
+}
+
+/// Open the sibling app with this track loading in it.
 ///
-/// Reveals **before** opening the browser, and refuses outright when the file
-/// is missing: a browser tab with nothing to drag into it is a worse outcome
-/// than a sentence saying why nothing happened.
+/// Refuses outright when the file is missing: a browser tab waiting for a track
+/// that cannot come is a worse outcome than a sentence saying why nothing
+/// happened.
 #[tauri::command]
 pub async fn send_to(
     app: AppHandle,
     config_dir: State<'_, ConfigDir>,
+    share: State<'_, LocalShare>,
     id: String,
     target: SendTarget,
+    name: String,
 ) -> Result<(), String> {
     let path = track_path(&config_dir.0, &id)?;
-    app.opener().reveal_item_in_dir(&path).map_err(|e| {
+    let arrival = arrival_name(&name, &path);
+    let file_url = share
+        .share(path, arrival)
+        .map_err(|e| format!("Could not get the track ready to send: {e}."))?;
+    let url = import_url(target, &file_url);
+    app.opener().open_url(&url, None::<&str>).map_err(|e| {
         format!(
-            "Could not show the file: {e}. It is at {}, if you want to open that folder yourself.",
-            path.display()
+            "Could not open your browser: {e}. The site is {}.",
+            target_url(target)
         )
     })?;
-    let url = target_url(target);
-    app.opener()
-        .open_url(url, None::<&str>)
-        .map_err(|e| format!("Could not open your browser: {e}. The site is {url}."))?;
     Ok(())
 }
 
@@ -102,6 +130,29 @@ mod tests {
             target_url(SendTarget::Mastering),
             "https://app.latentbeats.com/mastering/"
         );
+    }
+
+    /// Protects: the page is told where to fetch the track in the one parameter
+    /// the sibling apps read, encoded so the address survives as one value.
+    #[test]
+    fn test_import_url_carries_the_file_address() {
+        assert_eq!(
+            import_url(
+                SendTarget::Mastering,
+                "http://127.0.0.1:5000/0123456789abcdef0123456789abcdef"
+            ),
+            "https://app.latentbeats.com/mastering/?import=http%3A%2F%2F127.0.0.1%3A5000%2F0123456789abcdef0123456789abcdef"
+        );
+    }
+
+    /// Protects: the arrival name is the title plus the real extension, and can
+    /// never carry a path.
+    #[test]
+    fn test_arrival_name() {
+        let p = Path::new("tracks/tr-0001.flac");
+        assert_eq!(arrival_name("Night Drive", p), "Night Drive.flac");
+        assert_eq!(arrival_name("../a/b", p), "..ab.flac");
+        assert_eq!(arrival_name("  ", p), "latentCreate track.flac");
     }
 
     /// Protects: the wire word the frontend sends is the word this enum

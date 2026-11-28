@@ -38,17 +38,17 @@ interface SendToState {
   /** The track currently being sent, or `null`. */
   sending: string | null
   failure: SendFailure | null
-  send: (trackId: string, target: SendTarget) => Promise<void>
+  send: (trackId: string, target: SendTarget, name: string) => Promise<void>
 }
 
 export const useSendToStore = create<SendToState>((set) => ({
   sending: null,
   failure: null,
 
-  send: async (trackId, target) => {
+  send: async (trackId, target, name) => {
     set({ sending: trackId, failure: null })
     try {
-      await sendTo(trackId, target)
+      await sendTo(trackId, target, name)
       set({ sending: null })
     } catch (err: unknown) {
       // Tauri rejects a `Result<(), String>` with the bare string, not an

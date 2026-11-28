@@ -16,6 +16,7 @@ mod ingest;
 mod install;
 mod jobs;
 mod llm;
+mod localshare;
 mod loras;
 mod lyricdoc;
 mod lyrics;
@@ -58,6 +59,7 @@ pub fn run() {
             app.manage(ComfyState::default());
             app.manage(install::InstallState::default());
             app.manage(LyricsState::default());
+            app.manage(localshare::LocalShare::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

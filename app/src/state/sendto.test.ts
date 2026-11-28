@@ -4,7 +4,8 @@ import { failureFor, isSending, useSendToStore } from './sendto'
 const mockSendTo = vi.fn()
 
 vi.mock('../bridge/sendto', () => ({
-  sendTo: (id: string, target: 'mixing' | 'mastering') => mockSendTo(id, target),
+  sendTo: (id: string, target: 'mixing' | 'mastering', name: string) =>
+    mockSendTo(id, target, name),
 }))
 
 function reset() {
@@ -45,7 +46,7 @@ describe('sendTo store', () => {
 
   it('records the failure against the track that failed', async () => {
     mockSendTo.mockRejectedValue('That track is gone')
-    await useSendToStore.getState().send('tr-0001', 'mixing')
+    await useSendToStore.getState().send('tr-0001', 'mixing', 'Night Drive')
     expect(useSendToStore.getState().failure).toEqual({
       trackId: 'tr-0001',
       message: 'That track is gone',
@@ -55,7 +56,7 @@ describe('sendTo store', () => {
   it('clears a previous failure before trying again', async () => {
     useSendToStore.setState({ failure: { trackId: 'tr-0001', message: 'old' } })
     mockSendTo.mockImplementation(() => new Promise(() => {}))
-    void useSendToStore.getState().send('tr-0001', 'mixing')
+    void useSendToStore.getState().send('tr-0001', 'mixing', 'Night Drive')
     expect(useSendToStore.getState().failure).toBeNull()
   })
 
@@ -63,10 +64,10 @@ describe('sendTo store', () => {
   // opened. Choosing between two sites is the whole of what this store does,
   // and every other test here passes with the target hardcoded (mutation-
   // checked 2026-09-01).
-  it('passes the chosen destination through to the bridge', async () => {
+  it('passes the chosen destination and name through to the bridge', async () => {
     mockSendTo.mockResolvedValue(undefined)
-    await useSendToStore.getState().send('tr-0007', 'mastering')
-    expect(mockSendTo).toHaveBeenCalledWith('tr-0007', 'mastering')
+    await useSendToStore.getState().send('tr-0007', 'mastering', 'Night Drive')
+    expect(mockSendTo).toHaveBeenCalledWith('tr-0007', 'mastering', 'Night Drive')
   })
 
   // Protects: the buttons come back after a send that worked. Only the
@@ -74,14 +75,14 @@ describe('sendTo store', () => {
   // the row disabled forever with a green suite.
   it('clears the sending marker after a successful send', async () => {
     mockSendTo.mockResolvedValue(undefined)
-    await useSendToStore.getState().send('tr-0007', 'mixing')
+    await useSendToStore.getState().send('tr-0007', 'mixing', 'Night Drive')
     expect(useSendToStore.getState().sending).toBeNull()
     expect(useSendToStore.getState().failure).toBeNull()
   })
 
   it('leaves no row marked sending after a failure', async () => {
     mockSendTo.mockRejectedValue('nope')
-    await useSendToStore.getState().send('tr-0001', 'mastering')
+    await useSendToStore.getState().send('tr-0001', 'mastering', 'Night Drive')
     expect(useSendToStore.getState().sending).toBeNull()
   })
 })

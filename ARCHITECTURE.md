@@ -395,8 +395,8 @@ release is meant. The artist is the only tag the app cannot infer and is the one
 in `config.export.artist`. **Tagging never fails an export**: a deleted cover, an unreadable image
 or a format `lofty` will not write becomes a warning beside a file the user still gets.
 
-**Send-to does not tag** (owner decision, 2026-09-06). `sendto.rs` hands a path to Latent Mixing /
-Mastering, which are mid-flight; revisit after that work settles, in the version after this one.
+**Send-to does not tag** (owner decision, 2026-09-06). `sendto.rs` hands the library's own file to
+Latent Mixing / Mastering untouched; revisit in the version after this one.
 
   `config.json` sits **beside** `projects/`, not inside it. The `library` crate is the code that
   owns this tree; it is not a directory in it.
@@ -425,7 +425,17 @@ Mastering, which are mid-flight; revisit after that work settles, in the version
   same way for album membership.
 - **Provenance stores both levels**: the `GenerationSpec` the user chose (semantic, e.g. `duration_s = 120`) *and* the resolved slot values actually submitted (e.g. `94.duration = 120`, `98.seconds = 120`). The first powers "re-use these settings"; the second is what makes a track reproducible and is the only record of what the graph really received.
 - Track actions: play, delete (to OS trash, not hard delete), rename, add-to-album-list, export/reveal, **Send to** mixer/mastering.
-- **Send to**: v1 opens `https://app.latentbeats.com/mixing/` / `https://app.latentbeats.com/mastering/` in the browser (one origin since 2026-11-28; the old per-app domains redirect) and reveals the file for drag-in. The real handoff protocol is **owned by the mixing/mastering repos**; latentCreate adopts it when it exists rather than designing it (PROJECT.md decisions log, 2026-08-23). **It did not arrive during Phase 4** -- the phase-start check on 2026-08-30 found both siblings web-first with no landed protocol -- so the link-out plus reveal-file is what shipped, and it stays until they publish one.
+- **Send to** (since 2026-11-28): opens `https://app.latentbeats.com/mixing/` or `/mastering/` with
+  the track already loading. The siblings are web apps, so the file goes over loopback:
+  `localshare.rs` serves it at `http://127.0.0.1:<port>/<token>` (127.0.0.1 only; a random 128-bit
+  token per send, valid for one complete download or 10 minutes; only the siblings' origin may read
+  it, through a `Host` naming the listener), and the page is opened at `<app>?import=<that address,
+  url-encoded>`. `GET /<token>` answers the audio with `X-Latent-Name` (the arrival name,
+  percent-encoded: the filename-safe title plus the file's extension) and CORS headers; `OPTIONS` is
+  answered for browsers that still preflight local requests. Chrome asks the user once per site to
+  allow app.latentbeats.com to reach this device (Local Network Access). The receiving side lives in
+  the sibling repos (`handoff.ts`, `handoffReceiver.ts`); the contract is the wire format above.
+  Until 2026-11-28 Send to opened the site and revealed the file for drag-in.
 
 ## 9. Player & visualizer
 

@@ -172,7 +172,7 @@ function TrackCard({ row }: { row: TrackRow }) {
               type="button"
               className="track-send"
               disabled={busy}
-              onClick={() => void send(row.id, target)}
+              onClick={() => void send(row.id, target, filenameSafe(row.name) || row.id)}
             >
               {SEND_TARGET_NAMES[target]}
             </button>
