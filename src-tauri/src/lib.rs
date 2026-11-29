@@ -237,6 +237,19 @@ mod tests {
         );
     }
 
+    /// Protects: the installed program is `latentCreate`, not the Cargo
+    /// package name. Without `mainBinaryName` every installer put `app.exe`
+    /// on Windows, `Contents/MacOS/app` on macOS and `/usr/bin/app` on Linux
+    /// (v0.2.0) -- and, like the profiles check above, only `tauri build`
+    /// shows it.
+    #[test]
+    fn test_installed_binary_is_named_after_the_product() {
+        let raw = include_str!("../tauri.conf.json");
+        let conf: serde_json::Value = serde_json::from_str(raw).expect("tauri.conf.json parses");
+        assert_eq!(conf["mainBinaryName"].as_str(), Some("latentCreate"));
+        assert_eq!(conf["mainBinaryName"], conf["productName"]);
+    }
+
     #[test]
     fn test_csp_covers_every_asset_protocol_directive() {
         let raw = include_str!("../tauri.conf.json");

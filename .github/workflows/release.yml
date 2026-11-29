@@ -81,7 +81,16 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: 'latentCreate v__VERSION__'
-          releaseBody: 'See the assets to download this version and install.'
+          # The standing tester notes; add what changed in this version above
+          # them before publishing the draft.
+          releaseBody: |
+            Needs your own running ComfyUI. On first launch, open Setup: the app finds ComfyUI on this computer or takes its address, installs a model with one click, and you're ready to generate.
+
+            **Which file:** Windows: `x64-setup.exe` · macOS: `aarch64.dmg` (Apple Silicon) or `x64.dmg` (Intel) · Linux: `.AppImage`, `.deb` or `.rpm`.
+
+            **Builds are unsigned.** Windows SmartScreen: "More info" > "Run anyway". macOS: right-click the app > Open.
+
+            Found a bug? Use the [bug report form](https://github.com/rickmcelvana/latentCreate/issues/new/choose); it asks for what's needed to reproduce it.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
